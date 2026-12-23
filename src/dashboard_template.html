@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SouthpawScope: do left-handers die younger?</title>
+<style>
+:root{--bg:#f3f4f7;--card:#fff;--ink:#161a22;--mute:#5d6472;--line:#e1e4ea;--lh:#eb6834;--rh:#2a78d6;--soft:#eceef3}
+@media (prefers-color-scheme:dark){:root{--bg:#111111;--card:#191919;--ink:#f1f1ee;--mute:#a4a39d;--line:#30302e;--lh:#d95926;--rh:#3987e5;--soft:#252523}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 16px 48px}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.08;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 2px}p{margin:0 0 8px}.mute{color:var(--mute);font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px;min-width:0}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}
+.controls{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center}
+.controls label{display:flex;align-items:center;gap:10px;font-size:13px;flex:1 1 280px}
+.controls label b{min-width:44px;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;accent-color:var(--ink);min-width:110px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:20px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.hero{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.hero .card{margin-top:14px}.num{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.legend{font-size:13px;margin:6px 0}.legend span{margin-right:16px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{fill:var(--mute);font-size:12px}
+.read{min-height:22px;font-size:13px;font-variant-numeric:tabular-nums}
+.crowds{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:10px}
+.people{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:260px}
+.people i{aspect-ratio:1;border-radius:50%;background:var(--soft);transition:background .3s}
+.people i.on{background:var(--lh)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+details summary{cursor:pointer;font-weight:600}
+@media (max-width:700px){.controls{position:static}}
+</style>
+</head>
+<body>
+<main>
+<h1>Do left-handers really die younger?</h1>
+<p class="mute">This model gives handedness <b>no effect at all</b> on when anyone dies. Watch a lifespan gap appear anyway, then switch off its cause.</p>
+
+<div class="card controls">
+  <div id="sex" role="group" aria-label="Population"><button data-s="Both Sexes" aria-pressed="true">All</button> <button data-s="Male" aria-pressed="false">Male</button> <button data-s="Female" aria-pressed="false">Female</button></div>
+  <label>Year of death <input id="year" type="range" min="1986" max="2050" value="1990"><b id="yearv"></b></label>
+  <label>Generational difference <input id="str" type="range" min="0" max="100" value="100"><b id="strv"></b></label>
+  <button id="play">▶ Play through the years</button>
+</div>
+
+<div class="hero">
+  <div class="card"><div class="mute">Apparent lifespan gap</div><div class="num" id="gap"></div><div class="mute">years, right minus left</div></div>
+  <div class="card"><div class="mute"><span class="key" style="background:var(--lh)"></span>Left-handed, mean age at death</div><div class="num" id="ml"></div></div>
+  <div class="card"><div class="mute"><span class="key" style="background:var(--rh)"></span>Right-handed, mean age at death</div><div class="num" id="mr"></div></div>
+  <div class="card"><div class="mute">Left-handed share of deaths</div><div class="num" id="plh"></div></div>
+</div>
+
+<div class="two">
+  <section class="card"><h2>Age at death, by handedness</h2>
+    <div class="legend"><span><i class="key" style="background:var(--lh)"></i>Left-handed</span><span><i class="key" style="background:var(--rh)"></i>Right-handed</span></div>
+    <svg id="c1"></svg><div class="read mute" id="r1">Hover or tap the chart for values.</div></section>
+  <section class="card"><h2>The gap fades as generations change</h2>
+    <p class="mute">Click the chart to jump to a year.</p>
+    <svg id="c2"></svg><div class="read mute" id="r2"></div></section>
+</div>
+
+<div class="two">
+  <section class="card"><h2>Why: two different crowds</h2>
+    <p class="mute">Each dot is one of 100 people. Orange dots reported being left-handed in 1986.</p>
+    <label class="mute">Born around <b id="byv"></b> <input id="by" type="range" min="1900" max="1940" value="1910" style="vertical-align:middle"></label>
+    <div class="crowds">
+      <div><p id="oldt"></p><div class="people" id="old"></div></div>
+      <div><p id="newt"></p><div class="people" id="new"></div></div>
+    </div></section>
+  <section class="card"><h2>Reported left-handedness by age in 1986</h2>
+    <div class="legend"><span>Solid: selected population</span><span>Dashed: flat rate at 0% generational difference</span></div>
+    <svg id="c3"></svg><div class="read mute" id="r3">Older people report it far less often.</div></section>
+</div>
+
+<section class="card"><details><summary>Table view: 1990 and 2018, observed rates</summary><table id="tbl"></table></details></section>
+
+<section class="card"><h2>How to read this</h2>
+  <p>A person who died old in 1990 was born when left-handed children were often pushed to use their right hand. So few of the old deaths count as left-handed, and the average left-hander at death looks younger.</p>
+  <p class="mute">This shows that cohort differences are enough to produce a gap of this kind. It cannot prove that handedness has zero effect on health. Data: rates digitised from Gilbert &amp; Wysocki (1992); US deaths by age, CDC 1999. The 1999 death ages are reused for every year shown, so other years are what-if scenarios, not forecasts.</p></section>
+</main>
+<script>
+const D=__DATA__, SURVEY=1986, $=id=>document.getElementById(id);
+let sex="Both Sexes", timer=null;
+const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+
+function pLH(age,year,s,strength){
+  const r=D.rates[s], first=D.rateAges[0], last=D.rateAges[D.rateAges.length-1];
+  const a=age-(year-SURVEY), flat=avg(r);
+  const p=a<first?avg(r.slice(0,10)):a>last?avg(r.slice(-10)):r[a-first];
+  return (flat+strength*(p-flat))/100;
+}
+function model(year,s,strength){
+  const n=D.deaths[s], total=n.reduce((x,y)=>x+y,0);
+  const like=D.deathAges.map(a=>pLH(a,year,s,strength));
+  let pl=0; like.forEach((p,i)=>pl+=p*n[i]/total);
+  const L=[],R=[]; let ml=0,mr=0;
+  like.forEach((p,i)=>{const prior=n[i]/total;L[i]=p*prior/pl;R[i]=(1-p)*prior/(1-pl);ml+=D.deathAges[i]*L[i];mr+=D.deathAges[i]*R[i];});
+  return {L,R,ml,mr,gap:mr-ml,pl};
+}
+const fix=(v,d=1)=>(Math.abs(v)<0.05?0:v).toFixed(d);
+
+/* line chart drawn at the element's real width, so text stays readable on phones */
+function chart(id,{x,y,series,xl,marker,read,click}){
+  const svg=$(id), W=Math.max(svg.clientWidth,280), H=260, m={l:40,r:18,t:10,b:36};
+  const sx=v=>m.l+(v-x[0])/(x[1]-x[0])*(W-m.l-m.r), sy=v=>H-m.b-(v-y[0])/(y[1]-y[0])*(H-m.t-m.b);
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  let h="";
+  for(let i=0;i<=4;i++){const v=y[0]+i*(y[1]-y[0])/4;h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${sy(v)+4}" text-anchor="end">${+v.toFixed(1)}</text>`;}
+  const step=(x[1]-x[0])>90?20:10;
+  for(let v=Math.ceil(x[0]/step)*step;v<=x[1];v+=step)h+=`<text x="${sx(v)}" y="${H-m.b+16}" text-anchor="middle">${v}</text>`;
+  h+=`<text x="${(W+m.l)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;
+  series.forEach(s=>h+=`<polyline fill="none" stroke="${s.c}" stroke-width="2" ${s.dash?'stroke-dasharray="5 4"':""} points="${s.p.map(q=>sx(q[0])+","+sy(q[1])).join(" ")}"/>`);
+  if(marker)h+=`<line x1="${sx(marker[0])}" x2="${sx(marker[0])}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-dasharray="3 3"/><circle cx="${sx(marker[0])}" cy="${sy(marker[1])}" r="5" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>`;
+  h+=`<line class="hair" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity="0"/>`;
+  svg.innerHTML=h;
+  const at=e=>{const b=svg.getBoundingClientRect();return Math.round(Math.min(x[1],Math.max(x[0],x[0]+((e.clientX-b.left)*W/b.width-m.l)/(W-m.l-m.r)*(x[1]-x[0]))));};
+  svg.onpointermove=svg.onpointerdown=e=>{const v=at(e),hair=svg.querySelector(".hair");hair.setAttribute("x1",sx(v));hair.setAttribute("x2",sx(v));hair.setAttribute("opacity",.4);read(v);};
+  svg.onclick=click?e=>click(at(e)):null;
+}
+
+const shown={};
+function count(id,target,suffix=""){          /* eased number transition */
+  const from=shown[id]??target, start=performance.now(); shown[id]=target;
+  cancelAnimationFrame(count[id]);
+  const tick=t=>{const k=Math.min(1,(t-start)/250);$(id).textContent=fix(from+(target-from)*k)+suffix;if(k<1)count[id]=requestAnimationFrame(tick);};
+  $(id).textContent=fix(from)+suffix; count[id]=requestAnimationFrame(tick);
+}
+
+function draw(){
+  const year=+$("year").value, strength=$("str").value/100, r=model(year,sex,strength);
+  $("yearv").textContent=year; $("strv").textContent=$("str").value+"%";
+  count("gap",r.gap); count("ml",r.ml); count("mr",r.mr); count("plh",r.pl*100,"%");
+
+  const top=Math.ceil(Math.max(...r.L,...r.R)*100*1.1*2)/2;
+  const pts=v=>D.deathAges.map((a,i)=>[a,v[i]*100]).filter(q=>q[0]<=115);
+  chart("c1",{x:[0,115],y:[0,top],xl:"Age at death (y: % of deaths in group)",series:[{p:pts(r.L),c:"var(--lh)"},{p:pts(r.R),c:"var(--rh)"}],
+    read:a=>{const i=D.deathAges.indexOf(a);$("r1").textContent=i<0?"":`Age ${a}: left ${(r.L[i]*100).toFixed(2)}%, right ${(r.R[i]*100).toFixed(2)}%`;}});
+
+  const years=[];for(let y=1986;y<=2050;y++)years.push([y,model(y,sex,strength).gap]);
+  chart("c2",{x:[1986,2050],y:[0,8],xl:"Year of death (y: gap in years)",series:[{p:years,c:"var(--ink)"}],marker:[year,r.gap],
+    read:y=>$("r2").textContent=`${y}: gap ${fix(years[y-1986][1])} years`,
+    click:y=>{stop();$("year").value=y;draw();}});
+
+  const rate=D.rates[sex], flat=avg(rate);
+  chart("c3",{x:[10,86],y:[0,16],xl:"Age in the 1986 survey (y: % left-handed)",
+    series:[{p:D.rateAges.map((a,i)=>[a,flat+strength*(rate[i]-flat)]),c:"var(--lh)"},{p:[[10,flat],[86,flat]],c:"var(--mute)",dash:1}],
+    read:a=>{const i=a-10;$("r3").textContent=`Age ${a} (born ${SURVEY-a}): ${(flat+strength*(rate[i]-flat)).toFixed(1)}% left-handed`;}});
+  crowds();
+}
+
+function crowds(){
+  const by=+$("by").value, rate=D.rates[sex], flat=avg(rate), k=$("str").value/100;
+  const share=born=>flat+k*(rate[SURVEY-born-10]-flat);
+  $("byv").textContent=by;
+  [["old","oldt",by],["new","newt",by+35]].forEach(([g,t,born])=>{
+    const n=Math.round(share(born));
+    [...$(g).children].forEach((d,i)=>d.classList.toggle("on",i<n));
+    $(t).innerHTML=`Born ${born}: <b>${n} in 100</b>`;
+  });
+}
+
+function stop(){clearInterval(timer);timer=null;$("play").textContent="▶ Play through the years";}
+$("play").onclick=()=>{
+  if(timer)return stop();
+  if(+$("year").value>=2050)$("year").value=1986;
+  $("play").textContent="❚❚ Pause";
+  timer=setInterval(()=>{$("year").value=+$("year").value+1;draw();if(+$("year").value>=2050)stop();},180);
+};
+$("sex").onclick=e=>{const b=e.target.closest("button");if(!b)return;sex=b.dataset.s;[...$("sex").children].forEach(z=>z.setAttribute("aria-pressed",z===b));draw();};
+$("year").oninput=()=>{stop();draw();};
+$("str").oninput=draw; $("by").oninput=crowds;
+["old","new"].forEach(g=>$(g).innerHTML="<i></i>".repeat(100));
+$("tbl").innerHTML="<tr><th>Year</th><th>Population</th><th>Left</th><th>Right</th><th>Gap</th></tr>"+[1990,2018].flatMap(y=>Object.keys(D.rates).sort().map(s=>{const r=model(y,s,1);return `<tr><td>${y}</td><td>${s==="Both Sexes"?"All":s}</td><td>${r.ml.toFixed(1)}</td><td>${r.mr.toFixed(1)}</td><td>${r.gap.toFixed(1)}</td></tr>`;})).join("");
+addEventListener("resize",draw);
+draw();
+</script>
+</body>
+</html>
